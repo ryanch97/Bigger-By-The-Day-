@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Day Counter</title>
+<meta name="claude:search" content="A simple day counter for tracking how long you have gone without something. Name it, pick a start date, and see your current and best streak. Also called a streak or abstinence tracker.">
+<style>
+:root{box-sizing:border-box;color-scheme:light;--bg:#eef3f1;--ink:#14302b;--soft:#4f6a64;--line:#b9cdc7;--accent:#1f6f5f;--on:#fff;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#10201d;--ink:#e3f0ec;--soft:#9bb8b0;--line:#2e4b44;--accent:#7fcdb9;--on:#08201a}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#10201d;--ink:#e3f0ec;--soft:#9bb8b0;--line:#2e4b44;--accent:#7fcdb9;--on:#08201a}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,sans-serif}
+main{max-width:26rem;margin:auto;padding:2.5rem 1.25rem;text-align:center}
+h1{font-size:1.3rem;margin:0;overflow-wrap:anywhere}
+#days{font:600 clamp(6rem,38vw,11rem)/1.1 Georgia,serif;color:var(--accent);margin-top:1.5rem}
+p{color:var(--soft);margin:.25rem 0}
+label{display:block;text-align:left;margin:1rem 0 .25rem}
+input,button{font:inherit;width:100%;padding:.75rem;border-radius:.5rem;border:1px solid var(--line);background:transparent;color:var(--ink)}
+button{margin-top:1rem;cursor:pointer}
+.main{background:var(--accent);color:var(--on);border-color:var(--accent)}
+[hidden]{display:none}
+#mile{margin-top:1.25rem;padding:.75rem;border:1px solid var(--line);border-radius:.5rem;color:var(--ink)}
+#mile.hit{background:var(--accent);color:var(--on);font-weight:600}
+figure{margin:1.75rem 0 .5rem}
+blockquote{margin:0;font:italic 1.15rem/1.6 Georgia,serif}
+figcaption{color:var(--soft)}
+</style>
+</head>
+<body>
+<main>
+<section id="setup" hidden>
+<h1>Start counting</h1>
+<label for="name">What are you taking a break from? (optional)</label>
+<input id="name" maxlength="40">
+<label for="date">Day one</label>
+<input id="date" type="date">
+<button class="main" id="start">Start counting</button>
+</section>
+<section id="view" hidden>
+<h1 id="title"></h1>
+<div id="days"></div>
+<p id="unit"></p>
+<p id="since"></p>
+<p id="best"></p>
+<p id="mile" role="status"></p>
+<figure><blockquote id="quote"></blockquote><figcaption id="who"></figcaption></figure>
+<button id="reset">Restart from today</button>
+<button id="edit">Edit name or date</button>
+</section>
+<p id="warn" role="alert"></p>
+</main>
+<script>
+const $=id=>document.getElementById(id),KEY='daycounter';
+let s=null,armed=false;
+try{s=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+const count=from=>Math.max(0,Math.round((Date.parse(today())-Date.parse(from))/864e5));
+const plural=n=>n===1?'day':'days';
+function save(){try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){$('warn').textContent='This browser isn’t saving your count.'}}
+const Q=[
+['The journey of a thousand li commenced with a single step.','Lao Tzu, trans. Legge'],
+['Nothing can bring you peace but yourself.','Ralph Waldo Emerson'],
+['Trust thyself: every heart vibrates to that iron string.','Ralph Waldo Emerson'],
+['Only that day dawns to which we are awake.','Henry David Thoreau'],
+['While we are postponing, life speeds by.','Seneca, trans. Gummere'],
+['Well done is better than well said.','Benjamin Franklin'],
+['Little strokes fell great oaks.','Benjamin Franklin'],
+['He that can have patience can have what he will.','Benjamin Franklin'],
+['Our doubts are traitors, and make us lose the good we oft might win by fearing to attempt.','William Shakespeare'],
+['How poor are they that have not patience! What wound did ever heal but by degrees?','William Shakespeare'],
+['This above all: to thine own self be true.','William Shakespeare'],
+['We know what we are, but know not what we may be.','William Shakespeare'],
+['To strive, to seek, to find, and not to yield.','Alfred, Lord Tennyson'],
+['I am the master of my fate: I am the captain of my soul.','William Ernest Henley'],
+['Let us, then, be up and doing, with a heart for any fate.','Henry Wadsworth Longfellow'],
+['Although the world is full of suffering, it is full also of the overcoming of it.','Helen Keller']
+];
+function show(editing){
+  const setup=editing||!s;
+  $('setup').hidden=!setup;$('view').hidden=setup;
+  armed=false;$('reset').textContent='Restart from today';
+  if(setup){$('date').max=today();$('date').value=s?s.start:today();$('name').value=s?s.name:'';return}
+  const n=count(s.start);
+  $('title').textContent=s.name?'Without '+s.name:'Your streak';
+  $('days').textContent=n;
+  $('unit').textContent=plural(n);
+  $('since').textContent='Since '+new Date(s.start+'T12:00').toLocaleDateString(undefined,{dateStyle:'long'});
+  const b=Math.max(s.best||0,n);
+  $('best').textContent='Best streak: '+b+' '+plural(b);
+  const hit=n>0&&n%7===0,next=(Math.floor(n/7)+1)*7,left=next-n;
+  $('mile').className=hit?'hit':'';
+  $('mile').textContent=hit?'Milestone: '+n/7+(n===7?' week':' weeks')+' done':'Next milestone: day '+next+', '+left+' '+plural(left)+' to go';
+  const q=Q[Math.round(Date.parse(today())/864e5)%Q.length];
+  $('quote').textContent='“'+q[0]+'”';$('who').textContent=q[1];
+}
+$('start').onclick=()=>{
+  let d=$('date').value||today();if(d>today())d=today();
+  s={name:$('name').value.trim(),start:d,best:s?s.best||0:0};save();show();
+};
+$('reset').onclick=()=>{
+  if(!armed){armed=true;$('reset').textContent='Tap again to restart';return}
+  s.best=Math.max(s.best||0,count(s.start));s.start=today();save();show();
+};
+$('edit').onclick=()=>show(true);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('view').hidden)show()});
+show();
+</script>
+</body>
+</html>
